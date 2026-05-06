@@ -1,0 +1,1529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SVD Movie Recommender Lab</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #0b1121;
+            --card: #151e32;
+            --border: #2a3754;
+            --accent: #3b82f6;
+            --accent2: #10b981;
+            --accent3: #f59e0b;
+            --text: #e2e8f0;
+            --text-muted: #94a3b8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        /* HEADER */
+        header {
+            background: linear-gradient(135deg, #0f172a 0%, #0b1121 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 20px 40px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        header h1 { font-size: 1.8rem; font-weight: 700; color: #fff; }
+        header h1 span { color: var(--accent); }
+        .subtitle { color: var(--text-muted); font-size: 0.9rem; margin-top: 4px; }
+        .badge { background: var(--accent); color: white; padding: 4px 12px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; margin-left: auto; }
+
+        /* NAV TABS */
+        nav {
+            display: flex;
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            padding: 0 40px;
+            overflow-x: auto;
+        }
+
+        .tab {
+            padding: 16px 24px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.95rem;
+            color: var(--text-muted);
+            border-bottom: 3px solid transparent;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            white-space: nowrap;
+        }
+
+        .tab:hover { color: var(--text); }
+        .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .step-num {
+            background: var(--border);
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 0.8rem;
+        }
+        .tab.active .step-num { background: var(--accent); color: white; }
+
+        /* PAGES */
+        .page { display: none; padding: 40px; max-width: 1200px; margin: 0 auto; }
+        .page.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .section-title { font-size: 1.5rem; font-weight: bold; margin-bottom: 24px; color: #fff; display: flex; align-items: center; gap: 10px;}
+        
+        .paper-quote {
+            background: rgba(59, 130, 246, 0.1);
+            border-left: 4px solid var(--accent);
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            border-radius: 0 8px 8px 0;
+            font-style: italic;
+            color: #bfdbfe;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .card h2 { font-size: 1.2rem; margin-bottom: 16px; color: #fff; display: flex; align-items: center; gap: 8px;}
+
+        /* STATS GRID */
+        .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .stat-box { background: var(--bg); border: 1px solid var(--border); padding: 20px; border-radius: 8px; text-align: center; }
+        .stat-val { font-size: 2rem; font-weight: bold; color: var(--accent); }
+        .stat-lbl { color: var(--text-muted); font-size: 0.85rem; margin-top: 8px; }
+
+        /* TERMINAL */
+        .terminal {
+            background: #000; border: 1px solid #333; padding: 16px; border-radius: 8px;
+            font-family: monospace; font-size: 0.85rem; color: #10b981; max-height: 300px; overflow-y: auto;
+        }
+
+        /* BUTTONS */
+        .btn {
+            background: var(--accent); color: white; border: none; padding: 12px 24px;
+            border-radius: 6px; font-weight: bold; cursor: pointer; transition: 0.2s;
+            display: inline-flex; align-items: center; gap: 8px; font-size: 1rem;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* TABLES */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.9rem;}
+        th { background: #1e293b; color: var(--text-muted); padding: 12px; text-align: left; border-bottom: 1px solid var(--border);}
+        td { padding: 12px; border-bottom: 1px solid var(--border); }
+        tr:hover td { background: rgba(255,255,255,0.02); }
+
+        /* CHARTS */
+        .charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px; }
+        .chart-box { background: var(--bg); border: 1px solid var(--border); padding: 20px; border-radius: 8px; }
+        .chart-box h3 { font-size: 1rem; margin-bottom: 16px; color: var(--text-muted); }
+        canvas { max-height: 250px; }
+
+        /* MATH VIZ */
+        .math-viz { display: flex; align-items: center; justify-content: center; gap: 20px; margin: 30px 0; flex-wrap: wrap; }
+        .matrix-box { border: 2px solid; padding: 20px; border-radius: 8px; text-align: center; min-width: 120px;}
+        .matrix-name { font-size: 1.5rem; font-weight: bold; }
+        .matrix-dim { font-size: 0.8rem; color: var(--text-muted); margin-top: 5px;}
+        .math-op { font-size: 2rem; color: var(--text-muted); }
+        
+        /* RECOMMENDATIONS */
+        .search-box { display: flex; gap: 10px; margin-bottom: 24px; }
+        .search-box input { flex: 1; padding: 12px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: white; font-size: 1rem;}
+        
+        .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+        .rec-card { background: var(--bg); border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 16px; border-radius: 8px; }
+        .rec-title { font-weight: bold; font-size: 1.1rem; margin-bottom: 8px; }
+        .sim-score { color: var(--accent2); font-size: 0.9rem; font-weight: bold;}
+        .sim-bar { height: 4px; background: var(--border); margin-top: 8px; border-radius: 2px; }
+        .sim-fill { height: 100%; background: var(--accent2); border-radius: 2px; }
+
+        .loading { display: none; margin: 20px 0; color: var(--accent); font-weight: bold; align-items: center; gap: 10px; }
+        
+        /* HEATMAP */
+        .heatmap-table { width: auto; font-family: monospace; font-size: 0.8rem; }
+        .heatmap-table th { padding: 4px 8px; text-align: center; }
+        .heatmap-table td { padding: 8px; text-align: center; width: 30px; height: 30px;}
+
+        /* SCHEMA CARDS */
+        .schema-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-bottom: 24px; }
+        .schema-card { background: var(--bg); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 8px; padding: 16px; }
+        .schema-card h4 { font-size: 0.95rem; margin-bottom: 4px; color: #fff; }
+        .schema-card .fname { font-family: monospace; font-size: 0.8rem; color: var(--accent3); margin-bottom: 12px; }
+        .col-row { display: flex; gap: 8px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+        .col-row:last-child { border-bottom: none; }
+        .col-name { font-family: monospace; color: var(--accent2); min-width: 90px; font-weight: bold; }
+        .col-type { background: rgba(59,130,246,0.15); color: var(--accent); font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; white-space: nowrap; margin-top: 2px; }
+        .col-desc { color: var(--text-muted); font-size: 0.82rem; }
+        .fact-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.85rem; }
+        .fact-row:last-child { border-bottom: none; }
+        .fact-row .key { color: var(--text-muted); }
+        .fact-row .val { color: var(--accent3); font-weight: bold; font-family: monospace; }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div style="font-size:2.5rem">🎥</div>
+    <div>
+        <h1>SVD <span>Movie Recommender</span> Lab</h1>
+        <div class="subtitle">Implementing Sarwar et al. (2000) using MovieLens ML-100k</div>
+    </div>
+    <div class="badge">Academic Implementation</div>
+</header>
+
+<nav>
+    <div class="tab active" onclick="showPhase(0)"><div class="step-num">0</div> The Paper</div>
+    <div class="tab" onclick="showPhase(1)"><div class="step-num">1</div> Dataset</div>
+    <div class="tab" onclick="showPhase(2)"><div class="step-num">2</div> SVD Math</div>
+    <div class="tab" onclick="showPhase(3)"><div class="step-num">3</div> Train</div>
+    <div class="tab" onclick="showPhase(4)"><div class="step-num">4</div> Evaluate</div>
+    <div class="tab" onclick="showPhase(5)"><div class="step-num">5</div> Recommend</div>
+</nav>
+
+<!-- PHASE 0: THE PAPER -->
+<div id="phase0" class="page active">
+    <h2 class="section-title">📄 The Research Paper</h2>
+    
+    <div class="card">
+        <h2>Application of Dimensionality Reduction in Recommender System — A Case Study</h2>
+        <p style="color: var(--text-muted); margin-bottom: 20px;">By Badrul M. Sarwar, George Karypis, Joseph A. Konstan, John T. Riedl (GroupLens Research Group, University of Minnesota - 2000)</p>
+        
+        <div class="paper-quote">
+            "We investigate the use of dimensionality reduction to improve performance for a new class of data analysis software called 'recommender systems'... This paper presents two different experiments where we have explored one technology called Singular Value Decomposition (SVD) to reduce the dimensionality of recommender system databases."
+        </div>
+
+        <p style="margin-bottom: 16px;"><strong>The Problem with Traditional Recommenders:</strong> Standard Collaborative Filtering (CF) algorithms compute similarities between users based on their exact overlap in rating history. This suffers from two major flaws: <strong>Sparsity</strong> (users rate very few movies, so finding direct overlap is hard, leading to poor recommendations) and <strong>Scalability</strong> (comparing millions of users in real-time is computationally impossible).</p>
+        
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 24px 0;">
+
+        <h3 style="color: #fff; margin-bottom: 12px; font-size: 1.1rem;">🌟 Why is this Paper's Approach Unique?</h3>
+        <p style="margin-bottom: 16px;">Singular Value Decomposition (SVD) is a classical linear algebra technique. However, applying it to recommender systems requires specific adaptations, which Sarwar et al. pioneered:</p>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px;">
+            <div style="background: rgba(59, 130, 246, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: var(--accent); margin-bottom: 8px;">1. Solving the "Missing Data" Problem</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">Standard SVD is undefined for sparse matrices (matrices with missing values). The paper solves this via <strong>Imputation</strong>. Before running SVD, missing ratings are filled (e.g., with the item's average rating or 0). In this lab, we use 0 to strictly isolate known preferences, allowing SVD to extract latent features solely from explicit user actions.</p>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: var(--accent2); margin-bottom: 8px;">2. Low-Rank Approximation (Truncation)</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">Instead of using all 1682 dimensions (movies), the paper truncates the matrices to keep only the top <em>k</em> singular values (e.g., k=20). This isn't just for speed — it acts as a <strong>noise filter</strong>. It discards idiosyncratic ratings and captures the true underlying "latent factors" (like genre affinities or director styles).</p>
+            </div>
+            <div style="background: rgba(245, 158, 11, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: var(--accent3); margin-bottom: 8px;">3. Latent Space Similarity</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">Traditional CF compares literal rating vectors. This paper represents every movie as a dense, k-dimensional vector in a "latent space". Two movies can be mathematically similar (high cosine similarity in this space) <strong>even if no single user has ever rated both of them!</strong> This elegantly solves the sparsity problem.</p>
+            </div>
+            <div style="background: rgba(139, 92, 246, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: #8b5cf6; margin-bottom: 8px;">4. Offline Training, Online Speed</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;">The heavy mathematical lifting (factorizing a massive matrix) is done completely offline. Once the latent vectors (<code>U</code> and <code>V</code> matrices) are extracted, generating real-time recommendations requires only a simple, lightning-fast dot product operation.</p>
+            </div>
+        </div>
+
+        <p><strong>This Lab:</strong> We faithfully recreate this architecture using the exact same <strong>MovieLens ML-100k dataset</strong>, computing the SVD entirely from scratch using the Power Iteration algorithm.</p>
+    </div>
+    
+    <div style="display: flex; gap: 15px;">
+        <button class="btn" style="background: var(--border); border: 1px solid var(--accent);" onclick="window.open('/paper', '_blank')">
+            📖 View Full Research Paper (PDF)
+        </button>
+        <button class="btn" onclick="showPhase(1)">Next Phase: Explore the Dataset ➔</button>
+    </div>
+</div>
+
+<!-- PHASE 1: DATASET -->
+<div id="phase1" class="page">
+    <h2 class="section-title">📊 Dataset Explorer — MovieLens ML-100k</h2>
+
+    <div class="paper-quote">
+        "The data set consists of 100,000 ratings (1-5) from 943 users on 1682 movies. Each user has rated at least 20 movies. Simple demographic info for users (age, gender, occupation)." — GroupLens Research, University of Minnesota
+    </div>
+
+    <!-- SCHEMA SECTION -->
+    <div class="card">
+        <h2>📁 Dataset Files — What Each File Contains</h2>
+        <p style="color:var(--text-muted); margin-bottom:20px; font-size:0.9rem;">The ML-100k dataset ships as a set of plain-text files. Understanding each file is essential before building any model.</p>
+
+        <div class="schema-grid">
+            <!-- u.data -->
+            <div class="schema-card">
+                <h4>Ratings Data</h4>
+                <div class="fname">📄 u.data</div>
+                <div class="col-row"><span class="col-name">user_id</span><span class="col-type">int</span><span class="col-desc">Unique user ID (1–943)</span></div>
+                <div class="col-row"><span class="col-name">item_id</span><span class="col-type">int</span><span class="col-desc">Unique movie ID (1–1682)</span></div>
+                <div class="col-row"><span class="col-name">rating</span><span class="col-type">int 1–5</span><span class="col-desc">Star rating given by user to movie</span></div>
+                <div class="col-row"><span class="col-name">timestamp</span><span class="col-type">unix int</span><span class="col-desc">Seconds since Jan 1, 1970 (UTC)</span></div>
+                <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted);">Tab-separated. This is the <strong>primary input</strong> to SVD — we build the R matrix from this file.</div>
+            </div>
+
+            <!-- u.item -->
+            <div class="schema-card" style="border-top-color: var(--accent2);">
+                <h4>Movie Info</h4>
+                <div class="fname">📄 u.item</div>
+                <div class="col-row"><span class="col-name">movie_id</span><span class="col-type">int</span><span class="col-desc">Matches item_id in u.data</span></div>
+                <div class="col-row"><span class="col-name">title</span><span class="col-type">string</span><span class="col-desc">Movie title + release year, e.g. "Toy Story (1995)"</span></div>
+                <div class="col-row"><span class="col-name">release_date</span><span class="col-type">date</span><span class="col-desc">Human-readable release date</span></div>
+                <div class="col-row"><span class="col-name">genre flags</span><span class="col-type">binary ×19</span><span class="col-desc">19 one-hot genre columns (Action, Comedy, Drama…)</span></div>
+                <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted);">Pipe-separated. Used to label recommendations and compute per-genre stats.</div>
+            </div>
+
+            <!-- u.user -->
+            <div class="schema-card" style="border-top-color: var(--accent3);">
+                <h4>User Demographics</h4>
+                <div class="fname">📄 u.user</div>
+                <div class="col-row"><span class="col-name">user_id</span><span class="col-type">int</span><span class="col-desc">Unique user ID (1–943)</span></div>
+                <div class="col-row"><span class="col-name">age</span><span class="col-type">int</span><span class="col-desc">Age of user in years</span></div>
+                <div class="col-row"><span class="col-name">gender</span><span class="col-type">M/F</span><span class="col-desc">M = Male, F = Female</span></div>
+                <div class="col-row"><span class="col-name">occupation</span><span class="col-type">string</span><span class="col-desc">e.g. student, engineer, artist</span></div>
+                <div class="col-row"><span class="col-name">zip_code</span><span class="col-type">string</span><span class="col-desc">US postal code</span></div>
+            </div>
+
+            <!-- Train/Test splits -->
+            <div class="schema-card" style="border-top-color: #8b5cf6;">
+                <h4>Train / Test Splits</h4>
+                <div class="fname">📄 u1.base / u1.test … u5.base / u5.test</div>
+                <div class="fact-row"><span class="key">u1.base</span><span class="val">80 000 ratings (80%)</span></div>
+                <div class="fact-row"><span class="key">u1.test</span><span class="val">20 000 ratings (20%)</span></div>
+                <div class="fact-row"><span class="key">Split method</span><span class="val">5-fold cross-validation</span></div>
+                <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted);">We use <strong>u1.base for training</strong> and <strong>u1.test for MAE evaluation</strong> — exactly as in the paper.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- LIVE STATS -->
+    <div style="display: flex; gap: 10px;">
+        <button class="btn" id="btnExplore" onclick="runExplore()">🔍 Load &amp; Analyse Dataset</button>
+        <button class="btn" id="btnDeepAnalysis" onclick="runDeepAnalysis()" style="background: var(--accent2);">🚀 Deep Statistical Analysis</button>
+    </div>
+    <div id="exploreLoading" class="loading">⏳ Loading dataset stats...</div>
+    <div id="deepLoading" class="loading">🔬 Performing Deep Analysis...</div>
+
+    <div id="exploreResults" style="display: none; margin-top: 24px;">
+
+        <div class="stat-grid">
+            <div class="stat-box"><div class="stat-val" id="statUsers">-</div><div class="stat-lbl">👤 Total Users</div></div>
+            <div class="stat-box"><div class="stat-val" id="statMovies">-</div><div class="stat-lbl">🎬 Total Movies</div></div>
+            <div class="stat-box"><div class="stat-val" id="statRatings">-</div><div class="stat-lbl">⭐ Total Ratings</div></div>
+            <div class="stat-box"><div class="stat-val" id="statSparsity">-</div><div class="stat-lbl">🕳️ Sparsity %</div></div>
+            <div class="stat-box"><div class="stat-val" id="statAvgPerUser">-</div><div class="stat-lbl">📊 Avg Ratings/User</div></div>
+            <div class="stat-box"><div class="stat-val" id="statAvgPerMovie">-</div><div class="stat-lbl">🎥 Avg Ratings/Movie</div></div>
+        </div>
+
+        <div class="card">
+            <h2>📖 What Does <em>Sparsity</em> Mean?</h2>
+            <p style="color:var(--text-muted); line-height:1.8;" id="sparsityExplain"></p>
+        </div>
+
+        <div class="charts-row">
+            <div class="chart-box">
+                <h3>⭐ Rating Distribution (1–5 stars)</h3>
+                <canvas id="chartRatingDist"></canvas>
+            </div>
+            <div class="chart-box">
+                <h3>🎭 Movies per Genre</h3>
+                <canvas id="chartGenres"></canvas>
+            </div>
+        </div>
+
+        <!-- MATRIX SAMPLE -->
+        <div class="card">
+            <h2>🗂️ User–Movie Rating Matrix  <small style="font-weight:normal; font-size:0.85rem; color:var(--text-muted);">(10×10 Sample)</small></h2>
+            <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:16px;">
+                Each row = one user, each column = one movie. A number (1–5) means that user rated that movie. <strong>Zero means not rated</strong> — and most cells are zero! This is the sparsity problem that SVD solves.
+            </p>
+            <div style="overflow-x:auto;"><table class="heatmap-table" id="heatmapTable"></table></div>
+            <div style="margin-top:14px; display:flex; gap:20px; flex-wrap:wrap; font-size:0.82rem; color:var(--text-muted);">
+                <span>■ <span style="color:#10b981;">Green</span> = rated (darker = higher rating)</span>
+                <span>■ <span style="color:#475569;">Dark grey</span> = not rated (missing)</span>
+            </div>
+        </div>
+
+        <!-- TOP MOVIES TABLE -->
+        <div class="card">
+            <h2>🏆 Top 20 Most-Rated Movies</h2>
+            <div style="overflow-x:auto;">
+                <table id="topMoviesTable">
+                    <thead><tr><th>#</th><th>Title</th><th>Ratings Count</th><th>Avg Rating</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- DEEP ANALYSIS RESULTS -->
+        <div id="deepAnalysisResults" style="display: none;">
+            <h2 class="section-title">🔬 Deep Dataset Analysis</h2>
+            
+            <div class="stat-grid">
+                <div class="stat-box"><div class="stat-val" id="statGlobalAvg">-</div><div class="stat-lbl">Global Avg Rating</div></div>
+                <div class="stat-box"><div class="stat-val" id="statColdMovies">-</div><div class="stat-lbl">Cold-start Movies (<5 ratings)</div></div>
+                <div class="stat-box"><div class="stat-val" id="statColdUsers">-</div><div class="stat-lbl">Cold-start Users (<10 ratings)</div></div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-box">
+                    <h3>📈 User Activity Distribution (Ratings/User)</h3>
+                    <canvas id="chartUserBuckets"></canvas>
+                </div>
+                <div class="chart-box">
+                    <h3>📉 Movie Popularity Distribution (Ratings/Movie)</h3>
+                    <canvas id="chartMovieBuckets"></canvas>
+                </div>
+            </div>
+
+            <div class="charts-row">
+                <div class="chart-box">
+                    <h3>📅 Ratings Over Time (Yearly Count)</h3>
+                    <canvas id="chartRatingsByYear"></canvas>
+                </div>
+                <div class="chart-box">
+                    <h3>⭐ Average Rating Over Time</h3>
+                    <canvas id="chartAvgByYear"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>🎭 Per-Genre Average Ratings</h2>
+                <div style="overflow-x:auto;">
+                    <canvas id="chartGenreAvg"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>👑 Top 5 Power Users (Highest Activity)</h2>
+                <div style="overflow-x:auto;">
+                    <table id="powerUsersTable">
+                        <thead><tr><th>User ID</th><th>Age</th><th>Gender</th><th>Occupation</th><th>Total Ratings</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- PHASE 2: MATH -->
+<div id="phase2" class="page">
+    <h2 class="section-title">🧮 SVD Math Explained</h2>
+    
+    <div class="paper-quote">
+        "SVD is a well-known method for matrix factorization that provides the best lower rank approximations of a matrix... The original matrix R is factored into U, S, and V."
+    </div>
+
+    <div class="card">
+        <h2>The Decomposition</h2>
+        <p style="margin-bottom: 20px;">We take the sparse <strong>User × Movie matrix (R)</strong> and factor it into three matrices. We truncate this to keep only the top <em>k</em> latent factors.</p>
+        
+        <div class="math-viz">
+            <div class="matrix-box" style="border-color: #f59e0b; background: rgba(245, 158, 11, 0.1);">
+                <div class="matrix-name">R</div>
+                <div class="matrix-dim">943 × 1682</div>
+                <div style="font-size: 0.8rem; margin-top: 10px;">Ratings Matrix</div>
+            </div>
+            <div class="math-op">≈</div>
+            <div class="matrix-box" style="border-color: #3b82f6; background: rgba(59, 130, 246, 0.1);">
+                <div class="matrix-name">U</div>
+                <div class="matrix-dim">943 × k</div>
+                <div style="font-size: 0.8rem; margin-top: 10px;">User Factors</div>
+            </div>
+            <div class="math-op">×</div>
+            <div class="matrix-box" style="border-color: #10b981; background: rgba(16, 185, 129, 0.1);">
+                <div class="matrix-name">Σ</div>
+                <div class="matrix-dim">k × k</div>
+                <div style="font-size: 0.8rem; margin-top: 10px;">Singular Values</div>
+            </div>
+            <div class="math-op">×</div>
+            <div class="matrix-box" style="border-color: #8b5cf6; background: rgba(139, 92, 246, 0.1);">
+                <div class="matrix-name">Vᵀ</div>
+                <div class="matrix-dim">k × 1682</div>
+                <div style="font-size: 0.8rem; margin-top: 10px;">Movie Factors</div>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 30px;">
+            <div style="background: rgba(245, 158, 11, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: #f59e0b; margin-bottom: 8px;">R (The Original Spreadsheet)</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;"><strong>943 Users × 1682 Movies.</strong> This is the raw data. Every row is a user, every column is a movie. The cells contain ratings (1-5). It is extremely sparse (mostly empty) because users haven't seen most movies.</p>
+            </div>
+            <div style="background: rgba(59, 130, 246, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: #3b82f6; margin-bottom: 8px;">U (User-to-Attribute Correlation)</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;"><strong>943 Users × k Secret Ingredients.</strong> This matrix maps every user to the "latent attributes" (taste patterns). It shows the correlation between a specific user and a specific trait. A high number means that user strongly aligns with that attribute (e.g., they love "90s Action").</p>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: #10b981; margin-bottom: 8px;">Σ (The Pattern Strengths)</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;"><strong>k × k Diagonal.</strong> Also called Singular Values. This tells us the absolute strength or "volume" of each secret ingredient. A massive number means this pattern explains a huge chunk of all ratings in the dataset.</p>
+            </div>
+            <div style="background: rgba(139, 92, 246, 0.05); border: 1px solid var(--border); padding: 16px; border-radius: 8px;">
+                <h4 style="color: #8b5cf6; margin-bottom: 8px;">Vᵀ (Movie-to-Attribute Correlation)</h4>
+                <p style="font-size: 0.9rem; color: var(--text-muted); line-height: 1.6;"><strong>k Secret Ingredients × 1682 Movies.</strong> This matrix maps every movie to those exact same "latent attributes". It shows how much a movie correlates with a trait. <i>Star Wars</i> would have a very high correlation score on the "Sci-Fi" attribute column.</p>
+            </div>
+        </div>
+
+        <div style="margin-top: 24px; padding: 20px; border-radius: 8px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border);">
+            <h4 style="color: #fff; margin-bottom: 12px; font-size: 1.05rem;">✨ Why Did Decomposing the Matrix Help?</h4>
+            <p style="color: var(--text-muted); line-height: 1.8; font-size: 0.9rem; margin-bottom: 12px;">
+                Decomposing the giant <code>R</code> matrix into <code>U</code> and <code>Vᵀ</code> solves three major problems:
+            </p>
+            <ul style="color: var(--text-muted); line-height: 1.8; font-size: 0.9rem; margin-left: 20px; margin-bottom: 0;">
+                <li><strong>Noise Reduction:</strong> By keeping only the top <code>k=20</code> factors and throwing away the rest, we delete random, weird, outlier ratings (noise) and only keep the strongest, truest patterns.</li>
+                <li><strong>Discovering Hidden Links:</strong> Even if User A and User B have never watched the exact same movie, <code>U</code> and <code>Vᵀ</code> can realize they both love the "Sci-Fi attribute". They are mathematically connected through the latent space.</li>
+                <li><strong>The Prediction Magic:</strong> The original spreadsheet had thousands of blank holes (zeros). By multiplying the clean, condensed pieces back together (<code style="color: #10b981;">U × Σ × Vᵀ</code>), the algorithm generates a <em>new, completely filled-in</em> matrix. It predicts all the missing ratings by mathematically matching the User correlations to the Movie correlations!</li>
+            </ul>
+        </div>
+    </div>
+    <button class="btn" onclick="showPhase(3)">Next Phase: Train SVD ➔</button>
+</div>
+
+<!-- PHASE 3: TRAIN -->
+<div id="phase3" class="page">
+    <h2 class="section-title">⚙️ Training the SVD Model</h2>
+
+    <div class="paper-quote">
+        "The original matrix R is factored into U, S, and Vᵀ using Singular Value Decomposition. We use the training set (u1.base — 80% of ML-100k) to build the User×Movie matrix and extract the top-k latent factors." — Sarwar et al. (2000)
+    </div>
+
+    <!-- ALGORITHM EXPLAINER -->
+    <div class="card">
+        <h2>🔬 How Our SVD Implementation Works (Power Iteration)</h2>
+        <p style="color:var(--text-muted); margin-bottom:20px; line-height:1.8;">
+            Imagine you are in a giant auditorium with all 943 users, and you want to mathematically discover the <strong>absolute biggest movie trend</strong> in the room. Here is how "Power Iteration" does it from scratch:
+        </p>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap:16px;">
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #f59e0b; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#f59e0b; margin-bottom:8px;">① Build the Room (R)</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">You load all the ratings into a giant 943 × 1682 spreadsheet. This is the "auditorium" filled with people's opinions.</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #3b82f6; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#3b82f6; margin-bottom:8px;">② The Blind Guess (v)</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">You blindly point to a random list of movies and ask, <em>"Who likes these?!"</em> A random group of people raise their hands.</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #10b981; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#10b981; margin-bottom:8px;">③ The Echo Chamber</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">You ask those specific people what <em>else</em> they like. They shout out movies. You ask the whole room who likes <em>those</em> new movies. You repeat this bounce 40 times until the strongest trend (e.g., Action fans) completely takes over the room!</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #8b5cf6; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#8b5cf6; margin-bottom:8px;">④ Measure Strength (σ)</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">Now that you found the biggest trend, you measure it. <strong>Sigma (σ)</strong> is the "volume" of that trend. Does it explain 20% of all ratings? Or just 2%?</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #ec4899; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#ec4899; margin-bottom:8px;">⑤ The Magic Eraser</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">You want to find the <em>next</em> biggest trend. So, you mathematically "erase" all the ratings driven by the first trend from the spreadsheet.</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); border-top:3px solid #06b6d4; border-radius:8px; padding:16px;">
+                <div style="font-size:1.1rem; font-weight:bold; color:#06b6d4; margin-bottom:8px;">⑥ Repeat × k</div>
+                <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.7;">You repeat steps 2–5 <strong>k times</strong> (e.g., 20 times) to extract the top 20 biggest secret ingredients, one by one.</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TRAINING CONTROLS -->
+    <div class="card">
+        <h2>🎛️ Training Parameters</h2>
+        <div style="display:grid; grid-template-columns: repeat(auto-fit,minmax(260px,1fr)); gap:20px; margin-bottom:20px;">
+            <div style="background:var(--bg); border:1px solid var(--border); padding:16px; border-radius:8px;">
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:6px; font-weight:600; text-transform:uppercase; letter-spacing:1px;">Latent Factors  k</div>
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <input type="range" id="kInput" min="5" max="50" step="5" value="20" style="flex:1; accent-color:var(--accent);" oninput="document.getElementById('kValDisplay').innerText=this.value; updateParamDesc()">
+                    <span id="kValDisplay" style="font-size:1.8rem; font-weight:bold; color:var(--accent); min-width:40px;">20</span>
+                </div>
+                <div id="kDesc" style="margin-top:8px; font-size:0.8rem; color:var(--text-muted); line-height:1.5;">k=20 captures major taste patterns (genre, era, style) while avoiding overfitting. Paper found k=20 near optimal for ML-100k.</div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); padding:16px; border-radius:8px;">
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px;">Training Data</div>
+                <div style="font-size:0.9rem; line-height:1.8; color:var(--text-muted);">
+                    <div>📄 File: <strong style="color:var(--accent3);">u1.base</strong></div>
+                    <div>👥 Users: <strong style="color:#fff;">943</strong></div>
+                    <div>🎬 Movies: <strong style="color:#fff;">1,682</strong></div>
+                    <div>⭐ Ratings: <strong style="color:#fff;">~80,000</strong> (80% split)</div>
+                    <div>🕳️ Matrix: <strong style="color:#fff;">943×1682 = 1,586,126 cells</strong></div>
+                </div>
+            </div>
+            <div style="background:var(--bg); border:1px solid var(--border); padding:16px; border-radius:8px;">
+                <div style="font-size:0.8rem; color:var(--text-muted); margin-bottom:10px; font-weight:600; text-transform:uppercase; letter-spacing:1px;">Algorithm Config</div>
+                <div style="font-size:0.9rem; line-height:1.8; color:var(--text-muted);">
+                    <div>⚙️ Method: <strong style="color:#fff;">Power Iteration + Deflation</strong></div>
+                    <div>🔄 Iterations per factor: <strong style="color:#fff;">40</strong></div>
+                    <div>📐 Fill strategy: <strong style="color:#fff;">Missing → 0</strong></div>
+                    <div>🌱 Seed: <strong style="color:#fff;">42 (reproducible)</strong></div>
+                    <div>📦 Output: <strong style="color:#fff;">U, Σ, Vᵀ saved to disk</strong></div>
+                </div>
+            </div>
+        </div>
+        <button class="btn" id="btnTrain" onclick="runTrain()">🚀 Run SVD Training</button>
+    </div>
+
+    <!-- LIVE LOG -->
+    <div class="card">
+        <h2>🖥️ Live Training Output</h2>
+        <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:12px;">Each line shows one extracted singular factor. σ (sigma) is its magnitude — larger = captures more variance. Watch it decay as we extract each successive factor.</p>
+        <div id="trainLoading" class="loading">⏳ Running Power Iteration SVD…</div>
+        <div class="terminal" id="trainTerminal"><span style="color:#475569;">Training log will appear here after you click Run…</span></div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="trainResults" style="display:none;">
+        <h2 class="section-title">📊 Training Results</h2>
+        <div class="stat-grid">
+            <div class="stat-box"><div class="stat-val" id="statVarExplained">-</div><div class="stat-lbl">% Variance Explained by k factors</div></div>
+            <div class="stat-box"><div class="stat-val" id="statTime">-</div><div class="stat-lbl">Training Time (seconds)</div></div>
+            <div class="stat-box"><div class="stat-val" id="statTrainK">-</div><div class="stat-lbl">Latent Factors (k) Extracted</div></div>
+            <div class="stat-box"><div class="stat-val" id="statMatrixSize">-</div><div class="stat-lbl">Matrix Dimensions</div></div>
+            <div class="stat-box"><div class="stat-val" id="statTopSigma">-</div><div class="stat-lbl">Largest Singular Value (σ₁)</div></div>
+            <div class="stat-box"><div class="stat-val" id="statDensity">-</div><div class="stat-lbl">Training Matrix Density %</div></div>
+        </div>
+
+        <div class="card">
+            <h2>📉 Singular Value Decay (σ₁ … σₖ)</h2>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">
+                Each bar is one singular value σᵢ. The rapid decay shows that the <strong>first few factors explain most of the data</strong> — this justifies using a small k instead of all 1682 dimensions. This is the "elbow" principle.
+            </p>
+            <canvas id="chartSingularValues" style="max-height:280px;"></canvas>
+        </div>
+
+        <div class="card">
+            <h2>💾 Matrix Compression Analysis</h2>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">
+                SVD compresses the data. Instead of storing a 943×1682 matrix (1,586,126 numbers), we store three smaller matrices: U (943×k) + Σ (k) + Vᵀ (k×1682).
+            </p>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <div class="stat-val" id="statOrigSize">-</div>
+                    <div class="stat-lbl">Original Matrix (values)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val" id="statCompSize">-</div>
+                    <div class="stat-lbl">Compressed SVD (values)</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-val" id="statCompRatio">-</div>
+                    <div class="stat-lbl">Compression Ratio</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- PHASE 4: EVALUATE -->
+<div id="phase4" class="page">
+    <h2 class="section-title">📈 Evaluate — How Good Are Our Predictions?</h2>
+
+    <div class="paper-quote">
+        "We use Mean Absolute Error (MAE) as our evaluation metric. MAE is the average absolute difference between predicted and actual ratings. Lower MAE = better predictions." — Sarwar et al. (2000), Section 4.1
+    </div>
+
+    <!-- WHAT IS MAE -->
+    <div class="card">
+        <h2>🎓 Understanding MAE — The Evaluation Metric</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+            <div>
+                <p style="color:var(--text-muted); line-height:1.8; margin-bottom:16px;">
+                    <strong>Mean Absolute Error (MAE)</strong> tells us: on average, how many stars off is our predicted rating from the actual rating?
+                </p>
+                <div style="background:var(--bg); border:1px solid var(--accent); border-radius:8px; padding:16px; font-family:monospace; font-size:1rem; text-align:center; color:var(--accent); margin-bottom:16px;">
+                    MAE = (1/N) × Σ |r̂<sub>ui</sub> − r<sub>ui</sub>|
+                </div>
+                <ul style="color:var(--text-muted); line-height:1.8; margin-left:18px; font-size:0.9rem;">
+                    <li><strong>r̂<sub>ui</sub></strong> = SVD predicted rating for user u, movie i</li>
+                    <li><strong>r<sub>ui</sub></strong> = actual rating in u1.test</li>
+                    <li><strong>N</strong> = 20,000 test ratings</li>
+                    <li>MAE of <strong>0.70</strong> means predictions are ±0.70 stars on average</li>
+                </ul>
+            </div>
+            <div>
+                <p style="color:var(--text-muted); line-height:1.8; margin-bottom:12px;"><strong>Prediction Formula:</strong> To get r̂<sub>ui</sub>, we reconstruct R from our SVD factors:</p>
+                <div style="background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:14px; font-size:0.9rem; line-height:2;">
+                    <div style="color:var(--accent3); font-family:monospace; font-size:1.1rem; text-align:center; margin-bottom:10px;">R̃ = U · Σ · Vᵀ</div>
+                    <div style="color:var(--text-muted);">Row u of U = user u's latent taste profile<br>
+                    Diagonal Σ = importance of each factor<br>
+                    Row i of Vᵀ = movie i's latent property profile<br>
+                    R̃[u,i] = predicted rating (clipped 1–5)</div>
+                </div>
+                <div style="margin-top:12px; font-size:0.82rem; color:var(--text-muted);">
+                    <strong>Baseline:</strong> We compare against the simplest possible predictor — just predicting each movie's average rating. If SVD beats this, it's genuinely learning user preferences.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- CONTROLS -->
+    <div class="card">
+        <h2>🧪 Run Evaluation on Test Set</h2>
+        <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:16px;">
+            Uses <strong>u1.test</strong> (~20,000 held-out ratings, 20% split). These ratings were never seen during training — a true measure of generalisation.
+        </p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+            <button class="btn" id="btnEval" onclick="runEval()">📊 Compute MAE (Current k)</button>
+            <button class="btn" onclick="runMaeCurve()" style="background:#475569;">📉 Full MAE vs k Curve (k=5,10,20,30,40,50)</button>
+        </div>
+        <div id="evalLoading" class="loading" style="margin-top:16px;">⏳ Evaluating 20,000 test ratings…</div>
+    </div>
+
+    <!-- RESULTS -->
+    <div id="evalResults" style="display:none; margin-top:0;">
+
+        <div class="stat-grid">
+            <div class="stat-box">
+                <div class="stat-val" id="statMaeSvd" style="color:#10b981;">-</div>
+                <div class="stat-lbl">✅ SVD MAE (k=<span id="lblEvalK"></span>)</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-val" id="statMaeBaseline" style="color:#f59e0b;">-</div>
+                <div class="stat-lbl">📊 Baseline MAE (Movie Avg)</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-val" id="statImprovement" style="color:#3b82f6;">-</div>
+                <div class="stat-lbl">📈 Improvement over Baseline</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-val" id="statNTest">-</div>
+                <div class="stat-lbl">🧪 Test Ratings Evaluated</div>
+            </div>
+        </div>
+
+        <!-- INTERPRETATION CARD -->
+        <div class="card" id="interpretationCard">
+            <h2>💡 Interpretation</h2>
+            <p id="interpretationText" style="color:var(--text-muted); line-height:1.8;"></p>
+        </div>
+
+        <!-- ERROR DISTRIBUTION -->
+        <div class="card">
+            <h2>📊 Error Distribution — What % of Predictions are Within X Stars?</h2>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">
+                A good recommender should have most predictions within 1 star of the actual. This chart compares SVD vs the simple baseline at different error tolerances.
+            </p>
+            <canvas id="chartErrDist" style="max-height:260px;"></canvas>
+        </div>
+    </div>
+
+    <!-- MAE CURVE -->
+    <div id="maeCurveContainer" style="display:none; margin-top:0;">
+        <div class="card">
+            <h2>📉 MAE vs Number of Latent Factors (k) — Replicating Paper Figure 3</h2>
+            <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:16px;">
+                This chart directly replicates the key result from Sarwar et al. (2000) Figure 3. As k increases, SVD MAE decreases — up to a point. The dashed line is the baseline (movie average). When SVD dips below the baseline, it is <strong>genuinely learning</strong> user preferences. The optimal k is around 20–30 for this dataset.
+            </p>
+            <canvas id="chartMaeCurve" style="max-height:300px;"></canvas>
+        </div>
+    </div>
+</div>
+
+
+<!-- PHASE 5: RECOMMEND -->
+<div id="phase5" class="page">
+    <h2 class="section-title">🎬 Top-N Movie Recommendations</h2>
+
+    <div class="paper-quote">
+        "For Top-N recommendations, we represent each item in the reduced dimensional space. Items close to each other in this space are similar. We use Cosine Similarity between item latent vectors to find the most similar movies." — Sarwar et al. (2000), Section 3.2
+    </div>
+
+    <!-- HOW IT WORKS -->
+    <div class="card">
+        <h2>🔬 How Top-N Recommendation Works (Paper Method)</h2>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px;">
+            <div>
+                <p style="color:var(--text-muted); line-height:1.8; margin-bottom:14px;">After SVD, every movie is mapped out as a point in a <strong>k-dimensional space</strong>. Let's break down what that means:</p>
+                <div style="background:var(--bg); border:1px solid var(--accent3); border-radius:8px; padding:14px; margin-bottom:14px;">
+                    <h4 style="color:var(--accent3); margin-bottom:6px; font-size:0.95rem;">📍 What are "Dim 1, Dim 2, Dim 3..."?</h4>
+                    <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.6;">
+                        These are the <strong>Latent Dimensions</strong> (the secret ingredients we extracted).<br>
+                        • <strong>Dim 1</strong> might mathematically represent "Sci-Fi vs Romance".<br>
+                        • <strong>Dim 2</strong> might represent "90s Blockbuster vs Indie Film".<br>
+                        Instead of just a 2D map (X and Y coordinates), every movie is plotted using <em>k</em> different coordinates (e.g., 20 dimensions) to capture its exact "vibe".
+                    </div>
+                </div>
+                <div style="background:var(--bg); border:1px solid var(--accent); border-radius:8px; padding:14px;">
+                    <h4 style="color:var(--accent); margin-bottom:6px; font-size:0.95rem;">📐 What is Cosine Similarity?</h4>
+                    <div style="font-size:0.85rem; color:var(--text-muted); line-height:1.6;">
+                        If you draw a line from the center of the map to Movie A, and another line to Movie B, <strong>Cosine Similarity measures the angle between those two lines.</strong><br>
+                        • An angle of 0° (Score 1.0) means they point in the exact same direction (nearly identical vibe).<br>
+                        • An angle of 90° (Score 0.0) means they point in totally different directions (no shared vibe).
+                    </div>
+                </div>
+            </div>
+            <div>
+                <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:12px;"><strong>Step-by-step for a query movie Q:</strong></p>
+                <div style="font-size:0.85rem; line-height:2; color:var(--text-muted);">
+                    <div style="padding:6px 0; border-bottom:1px solid var(--border);">① Look up Q's column index in the 1682-movie list</div>
+                    <div style="padding:6px 0; border-bottom:1px solid var(--border);">② Extract Q's latent vector: <code style="color:var(--accent3);">q = (Σ·Vᵀ)[:, idx]</code></div>
+                    <div style="padding:6px 0; border-bottom:1px solid var(--border);">③ Compute cosine similarity of q against all 1682 movie vectors</div>
+                    <div style="padding:6px 0; border-bottom:1px solid var(--border);">④ Sort by similarity (descending), exclude Q itself</div>
+                    <div style="padding:6px 0;">⑤ Return Top-N movies as recommendations</div>
+                </div>
+                <div style="margin-top:14px; padding:10px 14px; background:rgba(16,185,129,0.08); border:1px solid var(--accent2); border-radius:8px; font-size:0.82rem; color:var(--accent2);">
+                    💡 <strong>Prediction Magic in Action:</strong> When you select multiple movies, the app <em>averages</em> their coordinates together to find a single point on the map that represents your "mixed taste", and then finds the closest movies to that new point!
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAPER VS IMPLEMENTATION -->
+    <div class="card">
+        <h2>📋 Paper Technique vs Our Implementation</h2>
+        <div style="overflow-x:auto;">
+            <table>
+                <thead><tr><th>Aspect</th><th>Sarwar et al. (2000)</th><th>Our Implementation</th><th>Difference</th></tr></thead>
+                <tbody>
+                    <tr>
+                        <td><strong>SVD Algorithm</strong></td>
+                        <td>Standard full SVD (LAPACK)</td>
+                        <td>Power Iteration + Deflation from scratch</td>
+                        <td style="color:var(--accent3);">Same result, different method — no library used</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Missing values</strong></td>
+                        <td>Fill with item mean / 0</td>
+                        <td>Fill with 0 (same as paper Exp 1)</td>
+                        <td style="color:var(--accent2);">✅ Faithful to paper</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Rating prediction</strong></td>
+                        <td>R̃ = U·Σ·Vᵀ, clipped [1,5]</td>
+                        <td>Same: R̃[u,i] clipped to [1,5]</td>
+                        <td style="color:var(--accent2);">✅ Faithful to paper</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Similarity metric</strong></td>
+                        <td>Cosine similarity in latent space</td>
+                        <td>Cosine similarity on Σ·Vᵀ columns</td>
+                        <td style="color:var(--accent2);">✅ Faithful to paper</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Train/Test split</strong></td>
+                        <td>u1.base / u1.test (80/20)</td>
+                        <td>u1.base / u1.test (80/20)</td>
+                        <td style="color:var(--accent2);">✅ Exact same split</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Evaluation metric</strong></td>
+                        <td>MAE on held-out test set</td>
+                        <td>MAE + Error Distribution chart</td>
+                        <td style="color:var(--accent);">📈 Extended with richer analysis</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Dataset</strong></td>
+                        <td>MovieLens ML-100k</td>
+                        <td>MovieLens ML-100k</td>
+                        <td style="color:var(--accent2);">✅ Identical dataset</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- DEMO PRESETS -->
+    <div class="card">
+        <h2>⚡ Quick Demo Presets</h2>
+        <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:16px;">Click any movie to add it to your list instantly, or load a full curated set.</p>
+
+        <!-- tabs -->
+        <div style="display:flex; gap:0; margin-bottom:16px; border-bottom:2px solid var(--border);">
+            <div id="demoTab0" onclick="switchDemoTab(0)" style="padding:8px 20px; cursor:pointer; font-weight:600; font-size:0.9rem; color:var(--accent); border-bottom:2px solid var(--accent); margin-bottom:-2px;">🎬 Single Movies</div>
+            <div id="demoTab1" onclick="switchDemoTab(1)" style="padding:8px 20px; cursor:pointer; font-weight:600; font-size:0.9rem; color:var(--text-muted);">📦 Movie Sets</div>
+        </div>
+
+        <!-- single movies panel -->
+        <div id="demoSinglePanel">
+            <div id="demoSingleRow" style="display:flex; gap:8px; flex-wrap:wrap;">
+                <span style="color:var(--text-muted); font-size:0.85rem;">Loading…</span>
+            </div>
+        </div>
+
+        <!-- sets panel -->
+        <div id="demoSetsPanel" style="display:none;">
+            <div id="demoPresetsRow" style="display:flex; gap:10px; flex-wrap:wrap;">
+                <span style="color:var(--text-muted); font-size:0.85rem;">Loading…</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>🔍 Find Movies Similar To Your List</h2>
+        <p style="color:var(--text-muted); font-size:0.88rem; margin-bottom:14px;">
+            Add up to <strong>8 movies</strong>. SVD averages their latent vectors and finds the nearest neighbours in k-dimensional space.
+        </p>
+
+        <!-- chip input row -->
+        <div style="position:relative; display:flex; gap:10px; margin-bottom:6px;">
+            <div style="flex:1; position:relative;">
+                <input type="text" id="movieSearch" placeholder="Type a movie title…" list="movieList"
+                    style="width:100%; padding:12px 44px 12px 16px; border-radius:6px; border:1px solid var(--border); background:var(--bg); color:white; font-size:1rem; transition:border-color 0.2s;"
+                    oninput="onMovieInputChange()"
+                    onkeydown="if(event.key==='Enter') addMovieChip()">
+                <datalist id="movieList"></datalist>
+                <!-- validation icon slot -->
+                <span id="inputIcon" style="position:absolute; right:12px; top:50%; transform:translateY(-50%); font-size:1.2rem; pointer-events:none;"></span>
+            </div>
+            <button class="btn" onclick="addMovieChip()" style="padding:12px 20px; white-space:nowrap;">＋ Add</button>
+        </div>
+        <!-- validation message -->
+        <div id="inputStatus" style="font-size:0.82rem; margin-bottom:12px; min-height:18px; padding-left:4px;"></div>
+
+        <!-- chips -->
+        <div id="movieChips" style="display:flex; gap:8px; flex-wrap:wrap; min-height:36px; margin-bottom:16px;"></div>
+
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button class="btn" id="btnMultiRec" onclick="runMultiRecommend()" style="background:var(--accent2);">✨ Get Recommendations</button>
+            <button class="btn" onclick="clearChips()" style="background:var(--border);">🗑 Clear All</button>
+            <span id="chipCount" style="color:var(--text-muted); font-size:0.85rem;"></span>
+        </div>
+        <div id="recLoading" class="loading" style="margin-top:14px;">🔄 Computing cosine similarities in latent space…</div>
+    </div>
+
+    <div id="recResults" style="display:none;">
+        <!-- QUERY SUMMARY CARD -->
+        <div class="card" style="border-left:4px solid var(--accent2); background:linear-gradient(135deg,rgba(16,185,129,0.08),rgba(59,130,246,0.04));">
+            <h2>🎯 Your Movie Profile</h2>
+            <div id="recQueryTags" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;"></div>
+            <div style="font-size:0.88rem; color:var(--text-muted); margin-bottom:8px;">Combined latent vector (averaged across your movies, first 8 dims):</div>
+            <div id="recQueryVecDisplay" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            <div style="margin-top:10px; font-size:0.8rem; color:var(--text-muted);">SVD maps each movie into a <strong>k-dimensional latent space</strong>. By averaging your movies' vectors, we find a single point that represents your combined taste — then retrieve the nearest neighbours.</div>
+        </div>
+
+        <h2 class="section-title" style="margin-top:0;">🏆 Top Recommendations</h2>
+        <div class="rec-grid" id="recGrid"></div>
+    </div>
+</div>
+
+<script>
+    // --- UI Logic ---
+    function showPhase(index) {
+        document.querySelectorAll('.tab').forEach((el, i) => {
+            el.classList.toggle('active', i === index);
+        });
+        document.querySelectorAll('.page').forEach((el, i) => {
+            el.classList.toggle('active', i === index);
+        });
+
+        if (index === 5 && !document.getElementById('movieList').children.length) {
+            loadMovieList();
+            loadDemoPresets();
+        }
+    }
+
+    // --- Chart instances ---
+    let charts = {};
+    function createChart(id, type, data, options) {
+        if (charts[id]) charts[id].destroy();
+        const ctx = document.getElementById(id).getContext('2d');
+        charts[id] = new Chart(ctx, { type, data, options });
+    }
+
+    // --- Stream helper ---
+    function streamSSE(url, onData, onDone) {
+        const es = new EventSource(url);
+        es.onmessage = e => {
+            const data = JSON.parse(e.data);
+            if (data.done) {
+                es.close();
+                if (onDone) onDone();
+            } else {
+                onData(data);
+            }
+        };
+        es.onerror = err => {
+            console.error("SSE Error", err);
+            es.close();
+            if (onDone) onDone();
+        };
+    }
+
+    // --- PHASE 1: EXPLORE ---
+    function runExplore() {
+        document.getElementById('exploreLoading').style.display = 'block';
+        document.getElementById('exploreResults').style.display = 'none';
+        let finalData = null;
+
+        streamSSE('/api/explore', data => {
+            if (data.n_users) finalData = data;
+        }, () => {
+            document.getElementById('exploreLoading').style.display = 'none';
+            if (!finalData) return;
+
+            document.getElementById('exploreResults').style.display = 'block';
+
+            // --- Key stats ---
+            document.getElementById('statUsers').innerText = finalData.n_users.toLocaleString();
+            document.getElementById('statMovies').innerText = finalData.n_movies.toLocaleString();
+            document.getElementById('statRatings').innerText = finalData.n_ratings.toLocaleString();
+            document.getElementById('statSparsity').innerText = finalData.sparsity + '%';
+            document.getElementById('statAvgPerUser').innerText = finalData.avg_ratings_per_user;
+            document.getElementById('statAvgPerMovie').innerText = finalData.avg_ratings_per_movie;
+
+            // --- Sparsity explanation ---
+            const totalCells = finalData.n_users * finalData.n_movies;
+            const filledCells = finalData.n_ratings;
+            document.getElementById('sparsityExplain').innerHTML =
+                `The full User×Movie matrix has <strong>${finalData.n_users} × ${finalData.n_movies} = ${totalCells.toLocaleString()} cells</strong>. ` +
+                `Only <strong>${filledCells.toLocaleString()}</strong> of those are filled in (rated). ` +
+                `That means <strong>${finalData.sparsity}% of the matrix is empty</strong> — we simply don't know how most users feel about most movies. ` +
+                `This is the core challenge: how do you predict a missing rating? ` +
+                `<br><br>Traditional Collaborative Filtering finds similar users and asks what they rated. ` +
+                `SVD goes deeper — it <strong>compresses the entire matrix</strong> into latent factors that capture hidden taste patterns, ` +
+                `then can reconstruct (predict) any missing entry. ` +
+                `Each user has rated on average <strong>${finalData.avg_ratings_per_user} movies</strong>, ` +
+                `and each movie has received on average <strong>${finalData.avg_ratings_per_movie} ratings</strong>.`;
+
+            // --- Rating distribution chart ---
+            const ratingColors = {
+                '1':'#ef4444','2':'#f97316','3':'#f59e0b','4':'#84cc16','5':'#10b981'
+            };
+            createChart('chartRatingDist', 'bar', {
+                labels: Object.keys(finalData.rating_dist).map(r => `${r} ⭐`),
+                datasets: [{
+                    label: 'Number of Ratings',
+                    data: Object.values(finalData.rating_dist),
+                    backgroundColor: Object.keys(finalData.rating_dist).map(r => ratingColors[r] || '#3b82f6'),
+                    borderRadius: 4,
+                }]
+            }, {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                }
+            });
+
+            // --- Genre chart ---
+            const sortedGenres = Object.entries(finalData.genre_counts).sort((a, b) => b[1] - a[1]).slice(0, 10);
+            const genrePalette = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#64748b','#f97316','#84cc16'];
+            createChart('chartGenres', 'bar', {
+                labels: sortedGenres.map(x => x[0]),
+                datasets: [{
+                    label: 'Number of Movies',
+                    data: sortedGenres.map(x => x[1]),
+                    backgroundColor: genrePalette,
+                    borderRadius: 4,
+                }]
+            }, {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                    y: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+                }
+            });
+
+            // --- Heatmap table ---
+            const hm = document.getElementById('heatmapTable');
+            hm.innerHTML = '';
+            let trh = document.createElement('tr');
+            trh.innerHTML = '<th style="text-align:left; padding:4px 8px; white-space:nowrap;">User \\ Movie →</th>';
+            finalData.sample_movie_titles.forEach(t => trh.innerHTML += `<th title="${t}" style="max-width:60px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis;">${t.substring(0, 9)}…</th>`);
+            hm.appendChild(trh);
+            finalData.sample_matrix.forEach((row, i) => {
+                let tr = document.createElement('tr');
+                tr.innerHTML = `<th style="text-align:left; padding:4px 8px;">User ${i + 1}</th>`;
+                row.forEach(val => {
+                    const bg = val === 0 ? '#0f172a' : `rgba(16,185,129,${0.15 + (val / 5) * 0.85})`;
+                    const fg = val === 0 ? '#334155' : '#fff';
+                    tr.innerHTML += `<td style="background:${bg}; color:${fg}; border-radius:4px; font-weight:bold;">${val || '·'}</td>`;
+                });
+                hm.appendChild(tr);
+            });
+
+            // --- Top movies table ---
+            const tbody = document.querySelector('#topMoviesTable tbody');
+            tbody.innerHTML = '';
+            finalData.top_movies.forEach((m, i) => {
+                const stars = '★'.repeat(Math.round(m.avg_rating)) + '☆'.repeat(5 - Math.round(m.avg_rating));
+                tbody.innerHTML += `<tr>
+                    <td style="color:var(--text-muted);">${i + 1}</td>
+                    <td style="font-weight:600;">${m.title}</td>
+                    <td><span style="color:var(--accent); font-weight:bold;">${m.num_ratings.toLocaleString()}</span></td>
+                    <td><span style="color:var(--accent3);">${stars}</span> ${m.avg_rating}</td>
+                </tr>`;
+            });
+        });
+    }
+
+    function runDeepAnalysis() {
+        document.getElementById('deepLoading').style.display = 'flex';
+        document.getElementById('deepAnalysisResults').style.display = 'none';
+        
+        let finalData = null;
+        streamSSE('/api/deep_analysis', data => {
+            if (data.user_bucket_counts) finalData = data;
+            if (data.log) console.log(data.log);
+        }, () => {
+            document.getElementById('deepLoading').style.display = 'none';
+            if (!finalData) return;
+            
+            document.getElementById('deepAnalysisResults').style.display = 'block';
+            document.getElementById('statGlobalAvg').innerText = finalData.global_avg_rating;
+            document.getElementById('statColdMovies').innerText = finalData.cold_start_movies;
+            document.getElementById('statColdUsers').innerText = finalData.cold_start_users;
+
+            // User Buckets Chart
+            createChart('chartUserBuckets', 'bar', {
+                labels: Object.keys(finalData.user_bucket_counts),
+                datasets: [{
+                    label: 'Number of Users',
+                    data: Object.values(finalData.user_bucket_counts),
+                    backgroundColor: '#8b5cf6'
+                }]
+            }, { responsive: true, plugins: { legend: { display: false } }});
+
+            // Movie Buckets Chart
+            createChart('chartMovieBuckets', 'bar', {
+                labels: Object.keys(finalData.movie_bucket_counts),
+                datasets: [{
+                    label: 'Number of Movies',
+                    data: Object.values(finalData.movie_bucket_counts),
+                    backgroundColor: '#ec4899'
+                }]
+            }, { responsive: true, plugins: { legend: { display: false } }});
+
+            // Ratings By Year
+            createChart('chartRatingsByYear', 'line', {
+                labels: Object.keys(finalData.ratings_by_year),
+                datasets: [{
+                    label: 'Ratings Count',
+                    data: Object.values(finalData.ratings_by_year),
+                    borderColor: '#3b82f6',
+                    tension: 0.3
+                }]
+            }, { responsive: true });
+
+            // Avg By Year
+            createChart('chartAvgByYear', 'line', {
+                labels: Object.keys(finalData.avg_rating_by_year),
+                datasets: [{
+                    label: 'Avg Rating',
+                    data: Object.values(finalData.avg_rating_by_year),
+                    borderColor: '#10b981',
+                    tension: 0.3
+                }]
+            }, { responsive: true });
+
+            // Genre Avg Chart
+            const sortedGenreAvgs = Object.entries(finalData.genre_avg_ratings).sort((a,b) => b[1]-a[1]);
+            createChart('chartGenreAvg', 'bar', {
+                labels: sortedGenreAvgs.map(x => x[0]),
+                datasets: [{
+                    label: 'Avg Rating',
+                    data: sortedGenreAvgs.map(x => x[1]),
+                    backgroundColor: '#f59e0b'
+                }]
+            }, { responsive: true, indexAxis: 'y' });
+
+            // Power Users Table
+            const tbody = document.querySelector('#powerUsersTable tbody');
+            tbody.innerHTML = '';
+            finalData.power_users.forEach(u => {
+                tbody.innerHTML += `<tr>
+                    <td>${u.user_id}</td>
+                    <td>${u.age}</td>
+                    <td>${u.gender}</td>
+                    <td>${u.occupation}</td>
+                    <td style="color:var(--accent); font-weight:bold;">${u.n_ratings}</td>
+                </tr>`;
+            });
+        });
+    }
+
+    // --- PHASE 3: TRAIN ---
+    let isTrained = false;
+
+    function updateParamDesc() {
+        const k = parseInt(document.getElementById('kInput').value);
+        const desc = document.getElementById('kDesc');
+        if (k <= 10) desc.innerText = `k=${k}: Very few factors. Captures only broad genre-level patterns. Fast but lower accuracy. Risk of underfitting.`;
+        else if (k <= 20) desc.innerText = `k=${k}: Sweet spot identified in the paper. Captures genre, era, and style patterns with low noise. Near-optimal MAE.`;
+        else if (k <= 35) desc.innerText = `k=${k}: More detail captured. Slightly slower training. May start picking up noise in sparse regions.`;
+        else desc.innerText = `k=${k}: High-dimensional. Captures fine-grained preferences but risks overfitting the training set. Much slower.`;
+    }
+
+    function runTrain() {
+        const k = document.getElementById('kInput').value;
+        const term = document.getElementById('trainTerminal');
+        term.innerHTML = '';
+        document.getElementById('trainLoading').style.display = 'block';
+        document.getElementById('trainResults').style.display = 'none';
+        let finalData = null;
+
+        streamSSE(`/api/train?k=${k}`, data => {
+            if (data.log) {
+                const line = document.createElement('div');
+                line.style.color = data.log.includes('σ') ? '#f59e0b' : data.log.includes('complete') ? '#10b981' : '#a0f0a0';
+                line.innerText = '› ' + data.log;
+                term.appendChild(line);
+                term.scrollTop = term.scrollHeight;
+            }
+            if (data.k) finalData = data;
+        }, () => {
+            document.getElementById('trainLoading').style.display = 'none';
+            if (!finalData) return;
+
+            isTrained = true;
+            document.getElementById('trainResults').style.display = 'block';
+
+            // Stats
+            document.getElementById('statVarExplained').innerText = finalData.variance_explained_pct + '%';
+            document.getElementById('statTime').innerText = finalData.training_time_sec + 's';
+            document.getElementById('statTrainK').innerText = finalData.k;
+            document.getElementById('statMatrixSize').innerText = finalData.matrix_shape[0] + '×' + finalData.matrix_shape[1];
+            document.getElementById('statTopSigma').innerText = finalData.top_singular_values[0];
+            document.getElementById('statDensity').innerText = finalData.density + '%';
+
+            // Compression stats
+            const origSize = finalData.matrix_shape[0] * finalData.matrix_shape[1];
+            const compSize = finalData.U_shape[0] * finalData.U_shape[1] + finalData.k + finalData.Vt_shape[0] * finalData.Vt_shape[1];
+            const ratio = (origSize / compSize).toFixed(1);
+            document.getElementById('statOrigSize').innerText = origSize.toLocaleString();
+            document.getElementById('statCompSize').innerText = compSize.toLocaleString();
+            document.getElementById('statCompRatio').innerText = ratio + '×';
+
+            // Singular values chart - bar type for clarity
+            createChart('chartSingularValues', 'bar', {
+                labels: finalData.top_singular_values.map((_, i) => `σ${i+1}`),
+                datasets: [{
+                    label: 'Singular Value (σ)',
+                    data: finalData.top_singular_values,
+                    backgroundColor: finalData.top_singular_values.map((_, i) => `rgba(245,158,11,${1 - i * 0.07})`),
+                    borderRadius: 4,
+                }]
+            }, {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { beginAtZero: true, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#94a3b8' } }
+                }
+            });
+        });
+    }
+
+    // --- PHASE 4: EVALUATE ---
+    function runEval() {
+        if (!isTrained) return alert('Please Train the model first in Phase 3!');
+        const k = document.getElementById('kInput').value;
+        document.getElementById('evalLoading').style.display = 'block';
+        document.getElementById('evalResults').style.display = 'none';
+
+        streamSSE(`/api/evaluate?k=${k}`, data => {
+            if (data.mae_svd) {
+                document.getElementById('evalLoading').style.display = 'none';
+                document.getElementById('evalResults').style.display = 'block';
+
+                document.getElementById('lblEvalK').innerText = data.k;
+                document.getElementById('statMaeSvd').innerText = data.mae_svd;
+                document.getElementById('statMaeBaseline').innerText = data.mae_mean_baseline;
+                document.getElementById('statImprovement').innerText = data.improvement_pct + '%';
+                document.getElementById('statNTest').innerText = data.n_test.toLocaleString();
+
+                // Dynamic interpretation text
+                const txt = document.getElementById('interpretationText');
+                const better = data.mae_svd < data.mae_mean_baseline;
+                txt.innerHTML = better
+                    ? `✅ <strong>SVD beats the baseline!</strong> With k=${data.k} latent factors, SVD achieves MAE of <strong>${data.mae_svd}</strong> compared to the movie-average baseline of <strong>${data.mae_mean_baseline}</strong>. This is a <strong>${data.improvement_pct}% improvement</strong>. This means SVD is genuinely learning user-specific taste patterns beyond just "popular movies get good ratings." This matches the findings in Sarwar et al. (2000) where SVD showed improvement for the MovieLens dataset at moderate k values.`
+                    : `⚠️ With k=${data.k}, SVD MAE (${data.mae_svd}) is <strong>not yet below the baseline (${data.mae_mean_baseline})</strong>. This can happen with very small or very large k. Try k=20 for near-optimal performance as suggested by the paper.`;
+
+                // Error distribution chart
+                const svd  = data.svd_error_distribution;
+                const mean = data.mean_error_distribution;
+                const thresholds = Object.keys(svd).map(x => `≤ ${x} stars`);
+                createChart('chartErrDist', 'bar', {
+                    labels: thresholds,
+                    datasets: [
+                        { label: `SVD (k=${data.k})`, data: Object.values(svd),  backgroundColor: '#10b981', borderRadius: 4 },
+                        { label: 'Baseline (Movie Avg)', data: Object.values(mean), backgroundColor: '#f59e0b', borderRadius: 4 }
+                    ]
+                }, {
+                    responsive: true,
+                    plugins: { legend: { labels: { color: '#94a3b8' } } },
+                    scales: {
+                        y: { max: 100, title: { display: true, text: '% of predictions', color: '#94a3b8' }, grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', callback: v => v + '%' } },
+                        x: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+                    }
+                });
+            }
+        });
+    }
+
+    function runMaeCurve() {
+        if (!isTrained) return alert('Please Train the model first in Phase 3!');
+        document.getElementById('evalLoading').style.display = 'block';
+        document.getElementById('maeCurveContainer').style.display = 'none';
+        let finalData = null;
+        streamSSE('/api/mae_curve', data => {
+            if (data.mae_curve) finalData = data;
+        }, () => {
+            document.getElementById('evalLoading').style.display = 'none';
+            if (!finalData) return;
+            document.getElementById('maeCurveContainer').style.display = 'block';
+
+            const ks      = finalData.mae_curve.map(x => x.k);
+            const maes    = finalData.mae_curve.map(x => x.mae);
+            const baseline = finalData.mae_baseline;
+
+            createChart('chartMaeCurve', 'line', {
+                labels: ks.map(k => `k = ${k}`),
+                datasets: [
+                    {
+                        label: 'SVD MAE',
+                        data: maes,
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16,185,129,0.1)',
+                        fill: true,
+                        borderWidth: 3,
+                        tension: 0.4,
+                        pointRadius: 6,
+                        pointBackgroundColor: '#10b981'
+                    },
+                    {
+                        label: `Baseline MAE (${baseline})`,
+                        data: ks.map(() => baseline),
+                        borderColor: '#f59e0b',
+                        borderDash: [8, 4],
+                        borderWidth: 2,
+                        pointRadius: 0
+                    }
+                ]
+            }, {
+                responsive: true,
+                plugins: { legend: { labels: { color: '#94a3b8', font: { size: 13 } } } },
+                scales: {
+                    y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8' }, title: { display: true, text: 'MAE (lower is better)', color: '#94a3b8' } },
+                    x: { grid: { display: false }, ticks: { color: '#e2e8f0' } }
+                }
+            });
+        });
+    }
+
+
+    // --- PHASE 5: RECOMMEND (Multi-Movie) ---
+    let selectedMovies = [];
+    let allMovieTitles  = [];   // full list for client-side validation
+    let inputDebounce   = null;
+
+    // Demo tab switch
+    function switchDemoTab(idx) {
+        document.getElementById('demoSinglePanel').style.display = idx === 0 ? 'block' : 'none';
+        document.getElementById('demoSetsPanel').style.display   = idx === 1 ? 'block' : 'none';
+        document.getElementById('demoTab0').style.color      = idx === 0 ? 'var(--accent)' : 'var(--text-muted)';
+        document.getElementById('demoTab0').style.borderBottom= idx === 0 ? '2px solid var(--accent)' : 'none';
+        document.getElementById('demoTab1').style.color      = idx === 1 ? 'var(--accent)' : 'var(--text-muted)';
+        document.getElementById('demoTab1').style.borderBottom= idx === 1 ? '2px solid var(--accent)' : 'none';
+    }
+
+    function loadMovieList() {
+        streamSSE('/api/movie-list', data => {
+            if (!data.movie_list) return;
+            allMovieTitles = data.movie_list;   // store for validation
+            const dl = document.getElementById('movieList');
+            dl.innerHTML = '';
+            data.movie_list.forEach(m => { dl.innerHTML += `<option value="${m}">`; });
+
+            // Populate single-movie demo pills — top 20 popular titles
+            const singles = [
+                'Star Wars (1977)', 'Toy Story (1995)', 'Fargo (1996)',
+                'Pulp Fiction (1994)', 'Forrest Gump (1994)', 'Titanic (1997)',
+                'GoodFellas (1990)', 'Schindler\'s List (1993)', 'Alien (1979)',
+                'Groundhog Day (1993)', 'Die Hard (1988)', 'Braveheart (1995)',
+                'Silence of the Lambs, The (1991)', 'Blade Runner (1982)',
+                'Seven (Se7en) (1995)', 'Speed (1994)', 'Scream (1996)',
+                'As Good As It Gets (1997)', 'Jerry Maguire (1996)', 'Liar Liar (1997)'
+            ];
+            const singleRow = document.getElementById('demoSingleRow');
+            singleRow.innerHTML = '';
+            singles.forEach(title => {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.style.cssText = 'background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.35); font-size:0.8rem; padding:6px 12px; border-radius:20px;';
+                btn.innerText = title;
+                btn.onclick = () => { addSingleDemo(title); };
+                singleRow.appendChild(btn);
+            });
+        });
+    }
+
+    function addSingleDemo(title) {
+        if (!selectedMovies.includes(title) && selectedMovies.length < 8) {
+            selectedMovies.push(title);
+            renderChips();
+        }
+    }
+
+    function loadDemoPresets() {
+        streamSSE('/api/demo-sets', data => {
+            if (!data.demo_sets) return;
+            const row = document.getElementById('demoPresetsRow');
+            row.innerHTML = '';
+            data.demo_sets.forEach(set => {
+                const btn = document.createElement('button');
+                btn.className = 'btn';
+                btn.style.cssText = 'background:var(--border); border:1px solid rgba(255,255,255,0.1); font-size:0.82rem; padding:8px 16px;';
+                btn.innerText = set.label;
+                btn.onclick = () => loadDemoSet(set.movies);
+                row.appendChild(btn);
+            });
+        });
+    }
+
+    // Real-time input validation
+    function onMovieInputChange() {
+        clearTimeout(inputDebounce);
+        inputDebounce = setTimeout(() => {
+            const val = document.getElementById('movieSearch').value.trim();
+            const icon   = document.getElementById('inputIcon');
+            const status = document.getElementById('inputStatus');
+            const input  = document.getElementById('movieSearch');
+            if (!val) {
+                icon.innerText = '';
+                status.innerText = '';
+                input.style.borderColor = 'var(--border)';
+                return;
+            }
+            if (allMovieTitles.length === 0) {
+                status.innerHTML = '<span style="color:var(--text-muted)">⏳ Movie list still loading…</span>';
+                return;
+            }
+            const q = val.toLowerCase();
+            const matches = allMovieTitles.filter(t => t.toLowerCase().includes(q));
+            if (matches.length === 0) {
+                icon.innerText = '❌';
+                input.style.borderColor = '#ef4444';
+                status.innerHTML = `<span style="color:#ef4444">❌ No movie matching "${val}" found in the ML-100k dataset.</span>`;
+            } else if (matches.length === 1 || matches[0].toLowerCase() === q) {
+                icon.innerText = '✅';
+                input.style.borderColor = '#10b981';
+                status.innerHTML = `<span style="color:#10b981">✅ Found: <strong>${matches[0]}</strong></span>`;
+            } else {
+                icon.innerText = '🔍';
+                input.style.borderColor = 'var(--accent)';
+                const preview = matches.slice(0,3).map(m => `<em>${m}</em>`).join(', ');
+                status.innerHTML = `<span style="color:var(--accent)">🔍 ${matches.length} matches — ${preview}${matches.length > 3 ? '…' : ''} — press Enter or pick from dropdown</span>`;
+            }
+        }, 200);
+    }
+
+    function loadDemoSet(movies) {
+        selectedMovies = [...movies];
+        renderChips();
+    }
+
+    function addMovieChip() {
+        const input = document.getElementById('movieSearch');
+        const val = input.value.trim();
+        if (!val) return;
+        if (selectedMovies.includes(val)) { input.value = ''; return; }
+        if (selectedMovies.length >= 8) { alert('Max 8 movies allowed.'); return; }
+        selectedMovies.push(val);
+        input.value = '';
+        renderChips();
+    }
+
+    function removeChip(i) {
+        selectedMovies.splice(i, 1);
+        renderChips();
+    }
+
+    function clearChips() {
+        selectedMovies = [];
+        renderChips();
+        document.getElementById('recResults').style.display = 'none';
+    }
+
+    function renderChips() {
+        const container = document.getElementById('movieChips');
+        container.innerHTML = '';
+        selectedMovies.forEach((m, i) => {
+            container.innerHTML += `
+                <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(59,130,246,0.15);border:1px solid rgba(59,130,246,0.4);border-radius:20px;padding:5px 12px;font-size:0.85rem;max-width:260px;">
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${m}">${m}</span>
+                    <span onclick="removeChip(${i})" style="cursor:pointer;color:#ef4444;font-weight:bold;font-size:1rem;line-height:1;">&times;</span>
+                </div>`;
+        });
+        const cnt = document.getElementById('chipCount');
+        cnt.innerText = selectedMovies.length ? `${selectedMovies.length} movie${selectedMovies.length > 1 ? 's' : ''} selected` : '';
+    }
+
+    function runMultiRecommend() {
+        if (!isTrained) return alert('Please Train the model first in Phase 3!');
+        if (selectedMovies.length === 0) return alert('Add at least one movie first.');
+
+        document.getElementById('recLoading').style.display = 'flex';
+        document.getElementById('recResults').style.display = 'none';
+
+        const moviesParam = encodeURIComponent(selectedMovies.join('|'));
+        streamSSE(`/api/recommend-multi?movies=${moviesParam}&top_n=12`, data => {
+            if (data.error) {
+                document.getElementById('recLoading').style.display = 'none';
+                alert(data.error); return;
+            }
+            if (data.recommendations) {
+                document.getElementById('recLoading').style.display = 'none';
+                document.getElementById('recResults').style.display = 'block';
+
+                // Query tags — show which movies were actually matched
+                const tagsDiv = document.getElementById('recQueryTags');
+                tagsDiv.innerHTML = '';
+                (data.queries || []).forEach(q => {
+                    tagsDiv.innerHTML += `<div style="background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.4);border-radius:20px;padding:4px 12px;font-size:0.82rem;color:#10b981;">${q.title}</div>`;
+                });
+                if ((data.not_found || []).length) {
+                    data.not_found.forEach(nf => {
+                        tagsDiv.innerHTML += `<div style="background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:20px;padding:4px 12px;font-size:0.82rem;color:#ef4444;" title="Not found in dataset">⚠ ${nf}</div>`;
+                    });
+                }
+
+                // Combined latent vector pills
+                const vecDiv = document.getElementById('recQueryVecDisplay');
+                vecDiv.innerHTML = '';
+                (data.avg_vector || []).forEach((v, i) => {
+                    vecDiv.innerHTML += `<div style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:6px 10px;font-family:monospace;font-size:0.8rem;">
+                        <div style="font-size:0.7rem;color:var(--text-muted);margin-bottom:2px;">dim ${i+1}</div>
+                        <div style="color:${v>0?'#10b981':'#ef4444'};font-weight:bold;">${v > 0 ? '+' : ''}${v}</div>
+                    </div>`;
+                });
+
+                // Recommendation cards
+                const grid = document.getElementById('recGrid');
+                grid.innerHTML = '';
+                const rankColors = ['#f59e0b','#94a3b8','#c05621','#3b82f6','#10b981'];
+                data.recommendations.forEach((rec, i) => {
+                    const simPct = Math.round(rec.similarity * 100);
+                    const rankColor = rankColors[i] || '#475569';
+                    const topFactorTags = (rec.top_factors || []).slice(0,3)
+                        .map(f => `<span style="background:rgba(59,130,246,0.12);color:var(--accent);font-size:0.7rem;padding:2px 8px;border-radius:12px;border:1px solid rgba(59,130,246,0.3);">factor ${f+1}</span>`).join(' ');
+                    grid.innerHTML += `
+                        <div class="rec-card" style="border-left-color:${rankColor};">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+                                <div style="font-size:0.75rem;font-weight:bold;color:${rankColor};">#${i+1}</div>
+                                <div style="font-size:0.75rem;color:var(--text-muted);">ID #${rec.item_id}</div>
+                            </div>
+                            <div class="rec-title">${rec.title}</div>
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+                                <span style="font-size:0.8rem;color:var(--text-muted);">Cosine Similarity</span>
+                                <span class="sim-score">${simPct}%</span>
+                            </div>
+                            <div class="sim-bar"><div class="sim-fill" style="width:${simPct}%;"></div></div>
+                            <div style="margin-top:10px;font-size:0.75rem;color:var(--text-muted);">Top shared latent factors:</div>
+                            <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap;">${topFactorTags}</div>
+                        </div>`;
+                });
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
